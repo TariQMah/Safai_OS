@@ -6,6 +6,7 @@ from issue #35 and is written as cleanly formatted JSON.
 
 Usage:
     python scripts/generate_mock_incidents.py --count 10
+    python scripts/generate_mock_incidents.py --count 10 --seed 42
     python scripts/generate_mock_incidents.py --output data/mock_incidents.json
 
 Only the Python standard library is used.
@@ -17,11 +18,11 @@ import random
 import uuid
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
+from typing import Any
 
 WASTE_CATEGORIES = ("organic", "plastic", "metal", "e_waste", "hazardous")
 SEVERITIES = ("low", "medium", "high", "critical")
 STATUSES = ("reported", "dispatched", "cleaned", "verified")
-
 # Approximate bounding boxes (latitude, longitude) for the three cities
 # covered by the mock data.
 CITY_BOUNDS = {
@@ -29,7 +30,6 @@ CITY_BOUNDS = {
     "Delhi": (28.45, 28.85, 76.85, 77.30),
     "Bengaluru": (12.85, 13.15, 77.45, 77.75),
 }
-
 TITLES = {
     "organic": [
         "Overflowing organic waste bin near {place}",
@@ -57,7 +57,6 @@ TITLES = {
         "Medical waste found at {place}",
     ],
 }
-
 PLACES = (
     "market",
     "bus stop",
@@ -74,25 +73,25 @@ PLACES = (
 DEFAULT_OUTPUT = Path(__file__).resolve().parents[1] / "data" / "mock_incidents.json"
 
 
-def _random_coordinates():
+def _random_coordinates(rng: random.Random) -> tuple[float, float]:
     """Return a random (latitude, longitude) inside a city bounding box."""
-    lat_min, lat_max, lon_min, lon_max = random.choice(list(CITY_BOUNDS.values()))
-    return round(random.uniform(lat_min, lat_max), 6), round(
-        random.uniform(lon_min, lon_max), 6
+    lat_min, lat_max, lon_min, lon_max = rng.choice(list(CITY_BOUNDS.values()))
+    return round(rng.uniform(lat_min, lat_max), 6), round(
+        rng.uniform(lon_min, lon_max), 6
     )
 
 
-def generate_incident():
+def generate_incident(rng: random.Random) -> dict[str, Any]:
     """Return one mock incident as a dict."""
-    waste_category = random.choice(WASTE_CATEGORIES)
-    severity = random.choices(SEVERITIES, weights=(35, 35, 20, 10))[0]
-    status = random.choices(STATUSES, weights=(40, 25, 20, 15))[0]
-    latitude, longitude = _random_coordinates()
-    title = random.choice(TITLES[waste_category]).format(
-        place=random.choice(PLACES)
+    waste_category = rng.choice(WASTE_CATEGORIES)
+    severity = rng.choices(SEVERITIES, weights=(35, 35, 20, 10))[0]
+    status = rng.choices(STATUSES, weights=(40, 25, 20, 15))[0]
+    latitude, longitude = _random_coordinates(rng)
+    title = rng.choice(TITLES[waste_category]).format(
+        place=rng.choice(PLACES)
     )
     reported_at = datetime.now(timezone.utc) - timedelta(
-        minutes=random.randint(0, 30 * 24 * 60)
+        minutes=rng.randint(0, 30 * 24 * 60)
     )
     return {
         "id": str(uuid.uuid4()),
@@ -108,12 +107,18 @@ def generate_incident():
     }
 
 
-def generate_incidents(count):
-    """Return a list of `count` mock incidents."""
-    return [generate_incident() for _ in range(count)]
+def generate_incidents(count: int, seed: int | None = None) -> list[dict[str, Any]]:
+    """Return a list of count mock incidents.
+
+    Pass a seed to generate a reproducible dataset. A local
+    random.Random instance is used, so the global random state is
+    left untouched.
+    """
+    rng = random.Random(seed)
+    return [generate_incident(rng) for _ in range(count)]
 
 
-def main():
+def main() -> None:
     parser = argparse.ArgumentParser(
         description="Generate a mock incident seed dataset."
     )
@@ -124,16 +129,22 @@ def main():
         help="Number of mock incidents to generate (default: 25).",
     )
     parser.add_argument(
+        "--seed",
+        type=int,
+        default=None,
+        help="Seed for reproducible output (default: random).",
+    )
+    parser.add_argument(
         "--output",
         type=Path,
         default=DEFAULT_OUTPUT,
         help="Destination JSON file (default: data/mock_incidents.json).",
     )
     args = parser.parse_args()
-    if args.count < 0:
-        parser.error("--count must be zero or more.")
+    if args.count <= 0:
+        parser.error("--count must be at least 1.")
 
-    incidents = generate_incidents(args.count)
+    incidents = generate_incidents(args.count, seed=args.seed)
     args.output.parent.mkdir(parents=True, exist_ok=True)
     args.output.write_text(json.dumps(incidents, indent=2) + "\n", encoding="utf-8")
     print(f"Wrote {len(incidents)} mock incidents to {args.output}")
