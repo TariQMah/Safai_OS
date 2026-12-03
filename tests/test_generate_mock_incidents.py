@@ -9,7 +9,7 @@ from pathlib import Path
 
 import pytest
 
-_MODULE_PATH = Path(__file__).resolve().parents[2] / "scripts" / "generate_mock_incidents.py"
+_MODULE_PATH = Path(__file__).resolve().parents[1] / "scripts" / "generate_mock_incidents.py"
 
 _spec = importlib.util.spec_from_file_location(
     "generate_mock_incidents", _MODULE_PATH
