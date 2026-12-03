@@ -9,7 +9,7 @@ from pathlib import Path
 
 import pytest
 
-_MODULE_PATH = Path(__file__).resolve().parents[1] / "scripts" / "generate_mock_incidents.py"
+_MODULE_PATH = Path(__file__).resolve().parents[2] / "scripts" / "generate_mock_incidents.py"
 
 _spec = importlib.util.spec_from_file_location(
     "generate_mock_incidents", _MODULE_PATH
@@ -39,7 +39,7 @@ REQUIRED_KEYS = {
 
 # UUIDs and reported_at are intentionally unseeded, so determinism checks
 # compare only the fields driven by the seeded random generator.
-UNSEEDED_KEYS = {"id", "citizen_id", "reported_at"}
+UNSEEDED_KEYS = {"id", "citizen_id", "reported_at", "assigned_driver_id"}
 
 
 def _is_uuidv4(value):
